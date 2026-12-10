@@ -83,10 +83,13 @@ def CheckQForm : CheckFunctionPredicateWithTII<
 >;
 
 // Identify arithmetic instructions with extend.
-def IsArithExtOp           : CheckOpcode<[ADDWrx, ADDXrx, ADDSWrx, ADDSXrx,
-                                          SUBWrx, SUBXrx, SUBSWrx, SUBSXrx,
-                                          ADDXrx64, ADDSXrx64,
+def IsArithExtWOp          : CheckOpcode<[ADDWrx, ADDSWrx, SUBWrx, SUBSWrx]>;
+def IsArithExtXOp          : CheckOpcode<[ADDXrx, ADDSXrx, SUBXrx, SUBSXrx]>;
+def IsArithExtX64Op        : CheckOpcode<[ADDXrx64, ADDSXrx64,
                                           SUBXrx64, SUBSXrx64]>;
+def IsArithExtOp           : CheckOpcode<!listconcat(IsArithExtWOp.ValidOpcodes,
+                                                     IsArithExtXOp.ValidOpcodes,
+                                                     IsArithExtX64Op.ValidOpcodes)>;
 
 // Identify arithmetic immediate instructions.
 def IsArithImmOp           : CheckOpcode<[ADDWri, ADDXri, ADDSWri, ADDSXri,
@@ -226,15 +229,30 @@ def IsLoadStoreRegOffsetOp  : CheckOpcode<!listconcat(IsLoadStoreRegOffsetWOp.Va
 
 // Target predicates.
 
-// Identify arithmetic instructions with an extended register.
+// Identify arithmetic instructions with an extended register:
+// - *Wrx:   UXTW #0 (imm 16) is unextended (e.g. with WSP).
+// - *Xrx:   always extends a 32-bit Wm to 64 bits (no unextended encoding).
+// - *Xrx64: UXTX #0 (imm 24) is unextended (e.g. with SP).
 def RegExtendedFn     : TIIPredicate<"hasExtendedReg",
                                      MCOpcodeSwitchStatement<
                                        [MCOpcodeSwitchCase<
-                                         IsArithExtOp.ValidOpcodes,
-                                         MCReturnStatement<
-                                           CheckNot<CheckZeroOperand<3>>>>],
+                                          IsArithExtWOp.ValidOpcodes,
+                                          MCReturnStatement<
+                                            CheckNot<
+                                              CheckAll<[CheckExtUXTW,
+                                                        CheckExtBy0]>>>>,
+                                        MCOpcodeSwitchCase<
+                                          IsArithExtXOp.ValidOpcodes,
+                                          MCReturnStatement<TruePred>>,
+                                        MCOpcodeSwitchCase<
+                                          IsArithExtX64Op.ValidOpcodes,
+                                          MCReturnStatement<
+                                            CheckNot<
+                                              CheckAll<[CheckExtUXTX,
+                                                        CheckExtBy0]>>>>],
                                        MCReturnStatement<FalsePred>>>;
 def RegExtendedPred   : MCSchedPredicate<RegExtendedFn>;
+def IsArithExtPred    : MCSchedPredicate<IsArithExtOp>;
 def IsExtWorXPred     : MCSchedPredicate<
                           CheckAny<
                             [CheckExtUXTW,

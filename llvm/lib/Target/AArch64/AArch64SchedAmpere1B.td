@@ -530,12 +530,12 @@ def Ampere1BWrite_63cyc_1X : SchedWriteRes<[Ampere1BUnitX]> {
 // which are a single uop, and for extended registers, which have full flexibility
 // across Unit A or B for both uops.
 def Ampere1BWrite_Arith : SchedWriteVariant<[
-                                SchedVar<RegExtendedPred, [Ampere1BWrite_2cyc_2AB]>,
+                                SchedVar<IsArithExtPred,  [Ampere1BWrite_2cyc_2AB]>,
                                 SchedVar<IsCheapLSL,      [Ampere1BWrite_1cyc_1AB]>,
                                 SchedVar<NoSchedPred,     [Ampere1BWrite_2cyc_1B_1AB]>]>;
 
 def Ampere1BWrite_ArithFlagsetting : SchedWriteVariant<[
-                                SchedVar<RegExtendedPred, [Ampere1BWrite_2cyc_2AB]>,
+                                SchedVar<IsArithExtPred,  [Ampere1BWrite_2cyc_2AB]>,
                                 SchedVar<IsCheapLSL,      [Ampere1BWrite_1cyc_1AB]>,
                                 SchedVar<NoSchedPred,     [Ampere1BWrite_2cyc_1B_1AB]>]>;
 
