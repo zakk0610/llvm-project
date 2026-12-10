@@ -81,6 +81,13 @@ static bool isArithmeticBccPair(const MachineInstr *FirstMI,
   case AArch64::BICSXrs:
     // Shift value can be 0 making these behave like the "rr" variant...
     return !AArch64InstrInfo::hasShiftedReg(*FirstMI);
+  case AArch64::ADDSWrx:
+  case AArch64::ADDSXrx64:
+  case AArch64::SUBSWrx:
+  case AArch64::SUBSXrx64:
+    // Canonical UXTW #0 / UXTX #0 (e.g. cmp sp, xN) behaves like the "rr"
+    // variant with no extend or shift.
+    return !AArch64InstrInfo::hasExtendedReg(*FirstMI);
   }
 
   return false;
