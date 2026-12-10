@@ -296,7 +296,6 @@ static bool isCmpCSelPair(const MachineInstr *FirstMI,
       switch (FirstMI->getOpcode()) {
       case AArch64::SUBSXrs:
         return !AArch64InstrInfo::hasShiftedReg(*FirstMI);
-      case AArch64::SUBSXrx:
       case AArch64::SUBSXrx64:
         return !AArch64InstrInfo::hasExtendedReg(*FirstMI);
       case AArch64::SUBSXrr:
@@ -357,7 +356,6 @@ static bool isCmpCSetPair(const MachineInstr *FirstMI,
       case AArch64::SUBSXrs:
         return !AArch64InstrInfo::hasShiftedReg(*FirstMI);
       case AArch64::SUBSWrx:
-      case AArch64::SUBSXrx:
       case AArch64::SUBSXrx64:
         return !AArch64InstrInfo::hasExtendedReg(*FirstMI);
       case AArch64::SUBSWri:
