@@ -1,0 +1,40 @@
+# REQUIRES: asserts
+
+# RUN: llc -filetype=null %s -mtriple=aarch64-unknown -mattr=+fuse-csel -run-pass=post-mi-sched -misched-print-dags 2>&1 | FileCheck %s --check-prefix=CSEL
+# RUN: llc -filetype=null %s -mtriple=aarch64-unknown -mattr=+fuse-csel -passes=post-mi-sched -misched-print-dags 2>&1 | FileCheck %s --check-prefix=CSEL
+
+# CSEL-LABEL: subsxrx64_uxtx0_csel:%bb.0
+# CSEL: SU(0):   dead $xzr = SUBSXrx64 $sp, $x9, 24, implicit-def $nzcv
+# CSEL: Successors:
+# CSEL: SU(2): Ord  Latency=0 Cluster
+# CSEL: SU(2):   $x0 = CSELXr $x0, $x1, 0, implicit $nzcv
+---
+name: subsxrx64_uxtx0_csel
+isSSA: false
+noVRegs: true
+body: |
+  bb.0:
+    liveins: $x0, $x1, $x2, $x9
+    dead $xzr = SUBSXrx64 $sp, $x9, 24, implicit-def $nzcv
+    $x3 = ORRXri $x2, 8192
+    $x0 = CSELXr $x0, $x1, 0, implicit killed $nzcv
+    RET undef $lr, implicit $x0, implicit $x3
+...
+
+# CSEL-LABEL: no_fuse_subswrx_uxtb0_csel:%bb.0
+# CSEL: SU(0):   dead $wzr = SUBSWrx $w0, $w1, 0, implicit-def $nzcv
+# CSEL: Successors:
+# CSEL-NOT: SU(2): Ord  Latency=0 Cluster
+# CSEL: SU(2):   $w0 = CSELWr $w0, $w1, 0, implicit $nzcv
+---
+name: no_fuse_subswrx_uxtb0_csel
+isSSA: false
+noVRegs: true
+body: |
+  bb.0:
+    liveins: $w0, $w1, $w2
+    dead $wzr = SUBSWrx $w0, $w1, 0, implicit-def $nzcv
+    $w3 = ORRWri $w2, 4096
+    $w0 = CSELWr $w0, $w1, 0, implicit killed $nzcv
+    RET undef $lr, implicit $w0, implicit $w3
+...
