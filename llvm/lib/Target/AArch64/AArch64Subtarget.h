@@ -294,9 +294,11 @@ public:
   /// Return true if the CPU supports any kind of instruction fusion.
   bool hasFusion() const {
     return hasArithmeticBccFusion() || hasArithmeticCbzFusion() ||
-           hasFuseAES() || hasFuseArithmeticLogic() || hasFuseCmpCSel() ||
-           hasFuseFCmpFCSel() || hasFuseCmpCSet() || hasFuseAdrpAdd() ||
-           hasFuseLiterals() || hasFuseAppleSMECompute() || hasFuseFMinFMax();
+           hasCmpBccFusion() || hasFuseAES() || hasFuseCryptoEOR() ||
+           hasFuseArithmeticLogic() || hasFuseCmpCSel() || hasFuseFCmpFCSel() ||
+           hasFuseCmpCSet() || hasFuseAdrpAdd() || hasFuseAddress() ||
+           hasFuseLiterals() || hasFuseAddSub2RegAndConstOne() ||
+           hasFuseAppleSMECompute() || hasFuseFMinFMax();
   }
 
   /// Return true if the subtarget fuses this pair of move immediate
