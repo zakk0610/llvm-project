@@ -1,0 +1,110 @@
+# REQUIRES: asserts
+
+# RUN: llc -filetype=null %s -mtriple=aarch64-unknown -mattr=-fuse-aes,-fuse-adrp-add,+cmp-bcc-fusion -run-pass=post-mi-sched -misched-print-dags 2>&1 | FileCheck %s --check-prefix=BCC
+# RUN: llc -filetype=null %s -mtriple=aarch64-unknown -mattr=-fuse-aes,-fuse-adrp-add,+cmp-bcc-fusion -passes=post-mi-sched -misched-print-dags 2>&1 | FileCheck %s --check-prefix=BCC
+# RUN: llc -filetype=null %s -mtriple=aarch64-unknown -mattr=+fuse-csel -run-pass=post-mi-sched -misched-print-dags 2>&1 | FileCheck %s --check-prefix=CSEL
+# RUN: llc -filetype=null %s -mtriple=aarch64-unknown -mattr=+fuse-csel -passes=post-mi-sched -misched-print-dags 2>&1 | FileCheck %s --check-prefix=CSEL
+
+# BCC-LABEL: prologue_stack_probe_loop_subsxrx64_uxtx0:%bb.1
+# BCC: SU({{[0-9]+}}): dead $xzr = frame-setup SUBSXrx64 $sp, $x9, 24, implicit-def $nzcv
+# BCC: Successors:
+# BCC: ExitSU: Ord  Latency=0 Cluster
+# BCC: ExitSU: frame-setup Bcc
+---
+name: prologue_stack_probe_loop_subsxrx64_uxtx0
+isSSA: false
+noVRegs: true
+body: |
+  bb.0:
+    successors: %bb.1
+    liveins: $x9
+  bb.1:
+    successors: %bb.2, %bb.1
+    liveins: $x9
+    $sp = frame-setup SUBXri $sp, 1, 12
+    dead $xzr = frame-setup LDRXui $sp, 0 :: (volatile load (s64))
+    dead $xzr = frame-setup SUBSXrx64 $sp, $x9, 24, implicit-def $nzcv
+    frame-setup Bcc 1, %bb.1, implicit killed $nzcv
+  bb.2:
+    RET undef $lr
+...
+
+# BCC-LABEL: subswrx_uxtw0_bcc:%bb.0
+# BCC: SU({{[0-9]+}}): dead $wzr = SUBSWrx $wsp, $w9, 16, implicit-def $nzcv
+# BCC: Successors:
+# BCC: ExitSU: Ord  Latency=0 Cluster
+# BCC: ExitSU: Bcc
+---
+name: subswrx_uxtw0_bcc
+isSSA: false
+noVRegs: true
+body: |
+  bb.0:
+    successors: %bb.1, %bb.2
+    liveins: $w0, $w9
+    dead $wzr = SUBSWrx $wsp, $w9, 16, implicit-def $nzcv
+    $w1 = ORRWri $w0, 4096
+    Bcc 0, %bb.2, implicit killed $nzcv
+  bb.1:
+    RET undef $lr
+  bb.2:
+    RET undef $lr
+...
+
+# BCC-LABEL: no_fuse_subsxrx64_uxtx1_bcc:%bb.0
+# BCC: SU({{[0-9]+}}): dead $xzr = SUBSXrx64 $sp, $x9, 25, implicit-def $nzcv
+# BCC: Successors:
+# BCC-NOT: ExitSU: Ord  Latency=0 Cluster
+# BCC: ExitSU: Bcc
+---
+name: no_fuse_subsxrx64_uxtx1_bcc
+isSSA: false
+noVRegs: true
+body: |
+  bb.0:
+    successors: %bb.1, %bb.2
+    liveins: $x0, $x9
+    dead $xzr = SUBSXrx64 $sp, $x9, 25, implicit-def $nzcv
+    $x1 = ORRXri $x0, 8192
+    Bcc 0, %bb.2, implicit killed $nzcv
+  bb.1:
+    RET undef $lr
+  bb.2:
+    RET undef $lr
+...
+
+# CSEL-LABEL: subsxrx64_uxtx0_csel:%bb.0
+# CSEL: SU(0):   dead $xzr = SUBSXrx64 $sp, $x9, 24, implicit-def $nzcv
+# CSEL: Successors:
+# CSEL: SU(2): Ord  Latency=0 Cluster
+# CSEL: SU(2):   $x0 = CSELXr $x0, $x1, 0, implicit $nzcv
+---
+name: subsxrx64_uxtx0_csel
+isSSA: false
+noVRegs: true
+body: |
+  bb.0:
+    liveins: $x0, $x1, $x2, $x9
+    dead $xzr = SUBSXrx64 $sp, $x9, 24, implicit-def $nzcv
+    $x3 = ORRXri $x2, 8192
+    $x0 = CSELXr $x0, $x1, 0, implicit killed $nzcv
+    RET undef $lr, implicit $x0, implicit $x3
+...
+
+# CSEL-LABEL: no_fuse_subswrx_uxtb0_csel:%bb.0
+# CSEL: SU(0):   dead $wzr = SUBSWrx $w0, $w1, 0, implicit-def $nzcv
+# CSEL: Successors:
+# CSEL-NOT: SU(2): Ord  Latency=0 Cluster
+# CSEL: SU(2):   $w0 = CSELWr $w0, $w1, 0, implicit $nzcv
+---
+name: no_fuse_subswrx_uxtb0_csel
+isSSA: false
+noVRegs: true
+body: |
+  bb.0:
+    liveins: $w0, $w1, $w2
+    dead $wzr = SUBSWrx $w0, $w1, 0, implicit-def $nzcv
+    $w3 = ORRWri $w2, 4096
+    $w0 = CSELWr $w0, $w1, 0, implicit killed $nzcv
+    RET undef $lr, implicit $w0, implicit $w3
+...
