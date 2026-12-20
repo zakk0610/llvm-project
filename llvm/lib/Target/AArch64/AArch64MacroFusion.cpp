@@ -261,11 +261,17 @@ static bool isAddressLdStPair(const MachineInstr *FirstMI,
     if (FirstMI == nullptr)
       return true;
 
-   switch (FirstMI->getOpcode()) {
+    switch (FirstMI->getOpcode()) {
     case AArch64::ADR:
-      return SecondMI.getOperand(2).getImm() == 0;
+      if (!SecondMI.getOperand(2).isImm() ||
+          SecondMI.getOperand(2).getImm() != 0)
+        return false;
+      [[fallthrough]];
     case AArch64::ADRP:
-      return true;
+      // Only fuse when ADR/ADRP defines the base register of the load/store,
+      // not the stored value. Pre-RA the base operand may be a FrameIndex.
+      return SecondMI.getOperand(1).isReg() &&
+             SecondMI.getOperand(1).getReg() == FirstMI->getOperand(0).getReg();
     }
   }
 
