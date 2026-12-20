@@ -1,0 +1,108 @@
+# REQUIRES: asserts
+# RUN: llc -mtriple=aarch64-linux-gnu -mcpu=cortex-a55 -run-pass=machine-scheduler -misched-print-dags -o /dev/null %s 2>&1 | FileCheck %s
+# RUN: llc -mtriple=aarch64-linux-gnu -mcpu=cortex-a55 -passes=machine-scheduler -misched-print-dags -o /dev/null %s 2>&1 | FileCheck %s
+
+--- |
+  @g = dso_local global ptr null
+  @f = dso_local global i32 0
+
+  define void @adr_str_global_offset() { ret void }
+  define void @adr_str_value() { ret void }
+  define void @adrp_str_value() { ret void }
+  define void @adr_str_frameindex() { ret void }
+  define void @adr_str_base() { ret void }
+  define void @adrp_str_base() { ret void }
+...
+---
+# Regression test: ADR producing the stored value for a store with a symbolic
+# :lo12: offset must neither crash in getImm() nor fuse.
+name: adr_str_global_offset
+body: |
+  bb.0:
+    liveins: $x1
+    ; CHECK-LABEL: adr_str_global_offset
+    ; CHECK: SU(1): %{{[0-9]+}}:gpr64 = ADR @f
+    ; CHECK-NOT: Cluster
+    ; CHECK: SU(2): STRXui
+    %0:gpr64common = COPY $x1
+    %1:gpr64 = ADR @f
+    STRXui %1, %0, target-flags(aarch64-pageoff, aarch64-nc) @g
+    RET_ReallyLR
+...
+---
+# ADR producing the stored value (even with offset 0) must not fuse.
+name: adr_str_value
+body: |
+  bb.0:
+    liveins: $x1
+    ; CHECK-LABEL: adr_str_value
+    ; CHECK: SU(1): %{{[0-9]+}}:gpr64 = ADR @f
+    ; CHECK-NOT: Cluster
+    ; CHECK: SU(2): STRXui
+    %0:gpr64common = COPY $x1
+    %1:gpr64 = ADR @f
+    STRXui %1, %0, 0
+    RET_ReallyLR
+...
+---
+# ADRP producing the stored value must not fuse.
+name: adrp_str_value
+body: |
+  bb.0:
+    liveins: $x1
+    ; CHECK-LABEL: adrp_str_value
+    ; CHECK: SU(1): %{{[0-9]+}}:gpr64common = ADRP
+    ; CHECK-NOT: Cluster
+    ; CHECK: SU(2): STRXui
+    %0:gpr64common = COPY $x1
+    %1:gpr64common = ADRP target-flags(aarch64-page) @f
+    STRXui %1, %0, 0
+    RET_ReallyLR
+...
+---
+# Pre-RA spill of ADR result into a FrameIndex must neither crash nor fuse.
+name: adr_str_frameindex
+stack:
+  - { id: 0, size: 8, alignment: 8 }
+body: |
+  bb.0:
+    ; CHECK-LABEL: adr_str_frameindex
+    ; CHECK: SU(0): %{{[0-9]+}}:gpr64 = ADR @f
+    ; CHECK-NOT: Cluster
+    ; CHECK: SU(1): STRXui
+    %0:gpr64 = ADR @f
+    STRXui %0, %stack.0, 0
+    RET_ReallyLR
+...
+---
+# ADR defining the base address with offset 0 must fuse.
+name: adr_str_base
+body: |
+  bb.0:
+    liveins: $x1
+    ; CHECK-LABEL: adr_str_base
+    ; CHECK: SU(1): %{{[0-9]+}}:gpr64common = ADR @g
+    ; CHECK: Successors:
+    ; CHECK: SU(2): Ord  Latency=0 Cluster
+    ; CHECK: SU(2): STRXui
+    %0:gpr64 = COPY $x1
+    %1:gpr64common = ADR @g
+    STRXui %0, %1, 0
+    RET_ReallyLR
+...
+---
+# ADRP defining the base address must fuse.
+name: adrp_str_base
+body: |
+  bb.0:
+    liveins: $x1
+    ; CHECK-LABEL: adrp_str_base
+    ; CHECK: SU(1): %{{[0-9]+}}:gpr64common = ADRP
+    ; CHECK: Successors:
+    ; CHECK: SU(2): Ord  Latency=0 Cluster
+    ; CHECK: SU(2): STRXui
+    %0:gpr64 = COPY $x1
+    %1:gpr64common = ADRP target-flags(aarch64-page) @g
+    STRXui %0, %1, target-flags(aarch64-pageoff, aarch64-nc) @g
+    RET_ReallyLR
+...
