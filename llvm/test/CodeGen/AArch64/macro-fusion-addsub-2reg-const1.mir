@@ -22,3 +22,23 @@ body: |
     $w0 = ORRWrs killed renamable $w0, killed renamable $w1, 0
     RET undef $lr, implicit $w0
 ...
+---
+# Shifted immediate (#1, lsl #12 == 4096) must not be fused as +1/-1.
+# CHECK-LABEL: name: addsub2reg_lsl12
+# CHECK: $w8 = ADDWrr killed renamable $w0, killed renamable $w1
+# CHECK-NEXT: $w9 = SUBWrr killed renamable $w2, killed renamable $w3
+# CHECK-NEXT: renamable $w0 = ADDWri killed renamable $w8, 1, 12
+# CHECK-NEXT: renamable $w1 = SUBWri killed renamable $w9, 1, 12
+name: addsub2reg_lsl12
+body: |
+  bb.0.entry:
+    liveins: $w0, $w1, $w2, $w3
+
+    $w8 = ADDWrr killed renamable $w0, killed renamable $w1
+    $w9 = SUBWrr killed renamable $w2, killed renamable $w3
+    renamable $w0 = ADDWri killed renamable $w8, 1, 12
+    renamable $w1 = SUBWri killed renamable $w9, 1, 12
+
+    $w0 = ORRWrs killed renamable $w0, killed renamable $w1, 0
+    RET undef $lr, implicit $w0
+...
