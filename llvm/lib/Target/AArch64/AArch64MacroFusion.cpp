@@ -495,8 +495,9 @@ static bool isAddSub2RegAndConstOnePair(const MachineInstr *FirstMI,
     return false;
   }
 
-  // The immediate in the 2nd instr must be "1".
-  if (!SecondMI.getOperand(2).isImm() || SecondMI.getOperand(2).getImm() != 1) {
+  // The immediate in the 2nd instr must be "1" (unshifted).
+  if (!SecondMI.getOperand(2).isImm() || SecondMI.getOperand(2).getImm() != 1 ||
+      !SecondMI.getOperand(3).isImm() || SecondMI.getOperand(3).getImm() != 0) {
     return false;
   }
 
